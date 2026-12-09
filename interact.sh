@@ -15,7 +15,7 @@ GPU_TYPE="geforce_gtx_2080_ti"
 NGPUS="1"
 CPUS="8"
 MEM="32G"
-TIME="2:00:00"   # enough for one experiment; the GPU stays yours until you exit or this runs out
+TIME="4:00:00"   # enough for one experiment; the GPU stays yours until you exit or this runs out
 
 while [[ $# -gt 0 ]]; do
   case $1 in

@@ -169,11 +169,11 @@ def run_strategy(strategy, row, index, k, data, llm):
     """
     if strategy == "multihop":
         # TODO-[Part 5.3]: call your multihop() from rag_pipeline.py
-        raise NotImplementedError("multihop")
+        return multihop(row["question"], index, k, data, llm)
     if strategy == "oracle":
         return oracle(row, index, k, data, llm)
     # TODO-[Part 5.1]: call your answer() from rag_pipeline.py
-    raise NotImplementedError("answer")
+    return answer(row["question"], index, k, data, llm)
 
 
 def run_query(index_name, params, question, k, strategy, data):

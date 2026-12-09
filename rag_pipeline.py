@@ -2,8 +2,7 @@ import time
 
 from rag_utils import build_prompt, embed_query, retrieve
 
-
-def answer():
+def answer(question, index, k, data, llm):
     """
     Answer a question with RAG: embed it, retrieve passages with your Part 1 index, build
     a prompt with build_prompt(), and ask the LLM. Time each stage. Choose the parameters
@@ -16,10 +15,35 @@ def answer():
         - stages: wall time in seconds of each stage: {"embed", "search", "generate"}
         - llm_calls: a list with the stats dict returned by llm.generate()
     """
+    # TODO-[Part 5.1]: your code here
+
     stages = {"embed": 0.0, "search": 0.0, "generate": 0.0}
 
-    # TODO-[Part 5.1]: your code here
-    raise NotImplementedError("answer")
+    # 1. Embed
+    start = time.perf_counter()
+    query_vec = embed_query(question)
+    stages["embed"] = time.perf_counter() - start
+
+    # 2. Retrieve
+    start = time.perf_counter()
+    ids = retrieve(index, query_vec, k)
+    stages["search"] = time.perf_counter() - start
+
+    # 3. Build prompt
+    passages = [(data.titles[i], data.texts[i]) for i in ids]
+    prompt = build_prompt(question, passages)
+
+    # 4. Generate answer
+    start = time.perf_counter()
+    text, stats = llm.generate(prompt)
+    stages["generate"] = time.perf_counter() - start
+
+    return {
+        "answer": text,
+        "ids": ids,
+        "stages": stages,
+        "llm_calls": [stats]
+    }
 
 
 # Given: the bridge prompt and lookup parser behind our reference numbers. Use them as they
@@ -59,7 +83,7 @@ def parse_lookup(reply, question):
     return lookup or question
 
 
-def multihop():
+def multihop(question, index, k, data, llm):
     """
     Answer a question with more than one retrieval hop: retrieve, have the LLM name what
     to look up next (bridge_prompt() and parse_lookup() above do this part), retrieve
@@ -78,4 +102,60 @@ def multihop():
     stages = {"embed": 0.0, "search": 0.0, "bridge": 0.0, "generate": 0.0}
 
     # TODO-[Part 5.3]: your code here
-    raise NotImplementedError("multihop")
+
+    # 1. First hop: embed original question
+    start = time.perf_counter()
+    query_vec = embed_query(question)
+    stages["embed"] += time.perf_counter() - start
+
+    # Retrieve initial passages
+    start = time.perf_counter()
+    first_ids = retrieve(index, query_vec, max(1, k // 2))
+    stages["search"] += time.perf_counter() - start
+
+    passages = [
+        (data.titles[i], data.texts[i])
+        for i in first_ids
+    ]
+
+    # 2. Bridge: identify what to search next
+    prompt = bridge_prompt(question, passages)
+
+    start = time.perf_counter()
+    reply, bridge_stats = llm.generate(prompt, num_predict=16)
+    stages["bridge"] += time.perf_counter() - start
+
+    lookup = parse_lookup(reply, question)
+
+    # 3. Second hop: embed the new search query
+    start = time.perf_counter()
+    query_vec = embed_query(lookup)
+    stages["embed"] += time.perf_counter() - start
+
+    start = time.perf_counter()
+    second_ids = retrieve(index, query_vec, k)
+    stages["search"] += time.perf_counter() - start
+
+    # Combine passages, remove duplicates, keep k
+    combined = list(first_ids)[:k-1] + list(second_ids)
+    ids = list(dict.fromkeys(combined))[:k]
+
+    passages = [
+        (data.titles[i], data.texts[i])
+        for i in ids
+    ]
+
+    # 4. Generate final answer
+    prompt = build_prompt(question, passages)
+
+    start = time.perf_counter()
+    text, answer_stats = llm.generate(prompt)
+    stages["generate"] = time.perf_counter() - start
+
+    return {
+        "answer": text,
+        "ids": ids,
+        "stages": stages,
+        "llm_calls": [bridge_stats, answer_stats],
+        "lookup": lookup
+    }

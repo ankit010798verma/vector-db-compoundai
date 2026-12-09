@@ -305,6 +305,9 @@ class PlotHelper:
             else:
                 average_query_times.append(self.evaluation_tool.get_average_query_time(index))
 
+        print("Average insertion times:", average_insert_times)
+        print("Average query times:", average_query_times)
+
         plt.figure(figsize=(8, 6), dpi=100)
         bar_width = 0.35
         x = np.arange(len(methods))
@@ -316,7 +319,7 @@ class PlotHelper:
         plt.title('Average Insertion Time vs Query Time', fontsize=14, pad=20)
         plt.xlabel('Index Type', fontsize=12)
         plt.ylabel('Time(s)', fontsize=12)
-        plt.xticks(fontsize=11)
+        plt.xticks(x, methods, fontsize=11)
         plt.yticks(fontsize=11)
 
         plt.show()
